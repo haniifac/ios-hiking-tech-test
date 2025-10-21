@@ -14,7 +14,7 @@ extension String {
 
 class MPCManager: NSObject, ObservableObject {
     private let serviceType: String = String.serviceName
-    private let session: MCSession
+    let session: MCSession
     let myPeerId: MCPeerID = MCPeerID(displayName: UIDevice.current.name)
     let nearbyServiceAdvertiser: MCNearbyServiceAdvertiser
     let nearbyServiceBrowser: MCNearbyServiceBrowser
@@ -23,9 +23,9 @@ class MPCManager: NSObject, ObservableObject {
     @Published var connectedPeers: [MCPeerID] = []
     @Published var receivedInvite: Bool = false
     @Published var receivedInviteFrom: MCPeerID?
-    @Published var invitationHandler: ((Bool, MCSession?) -> Void)?
     @Published var isAdvertising: Bool = false
     @Published var isBrowsing: Bool = false
+    @Published var invitationHandler: ((Bool, MCSession?) -> Void)?
     
     override init() {
         self.session = MCSession(peer: myPeerId, securityIdentity: nil, encryptionPreference: .none)
@@ -64,9 +64,22 @@ class MPCManager: NSObject, ObservableObject {
     func stopBrowsing() {
         nearbyServiceBrowser.stopBrowsingForPeers()
         self.isBrowsing = false
+        self.nearbyPeers.removeAll()
         print("Browser started")
     }
     
+    func send(_ data: Data) {
+        if !session.connectedPeers.isEmpty {
+            do {
+                try session.send(data, toPeers: session.connectedPeers, with: .reliable)
+                print("Sent message: \(data)")
+            } catch {
+                print("Failed to send message: \(error.localizedDescription)")
+            }
+        } else {
+            print("No connected peers right now...")
+        }
+    }
 }
 
 extension MPCManager: MCNearbyServiceBrowserDelegate {
@@ -91,6 +104,17 @@ extension MPCManager: MCNearbyServiceAdvertiserDelegate {
             self.receivedInvite = true
             self.receivedInviteFrom = peerID
             self.invitationHandler = invitationHandler
+            
+            // Timeout after 10 seconds safely
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                guard let self = self else { return }
+                if self.receivedInvite && self.receivedInviteFrom == peerID {
+                    print("Invitation from \(peerID.displayName) timed out.")
+                    self.receivedInvite = false
+                    self.receivedInviteFrom = nil
+                    self.invitationHandler = nil
+                }
+            }
         }
     }
 }
@@ -98,21 +122,29 @@ extension MPCManager: MCNearbyServiceAdvertiserDelegate {
 extension MPCManager: MCSessionDelegate {
     // handle session state change
     func session(_ session: MCSession, peer peerID: MCPeerID, didChange state: MCSessionState) {
-        switch state {
-        case .notConnected:
-            self.connectedPeers.removeAll { $0 == peerID }
-        case .connected:
-            self.connectedPeers.append(peerID)
-        case .connecting:
-            break
-        default :
-            break
+        DispatchQueue.main.async{
+            switch state {
+            case .notConnected:
+                self.connectedPeers.removeAll { $0 == peerID }
+            case .connected:
+                self.connectedPeers.append(peerID)
+                print("connected with \(peerID.displayName)")
+            case .connecting:
+                break
+            default :
+                break
+            }
         }
     }
     
-    // handle on when client receive data from someone
+    // handle on when client receive data from peer(s)
     func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
         
+        if let dataString = String(data: data, encoding: .utf8) {
+            DispatchQueue.main.async {
+                print("Received data: \(dataString)")
+            }
+        }
     }
     
     // handle on when client received streams of data

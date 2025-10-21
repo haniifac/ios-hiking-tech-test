@@ -42,10 +42,35 @@ struct DiscoverView: View {
                             .background(Color.blue)
                             .cornerRadius(12)
                     }
+                }.padding(.vertical, 10)
+                
+                HStack{
+                    Button{
+                        let data = "SOS"
+                        mpcManager.send(Data(data.utf8))
+                    } label: {
+                        Text("Send SOS")
+                            .foregroundStyle(.white)
+                            .padding()
+                            .background(Color.red)
+                            .cornerRadius(12)
+                    }
+                    
+                    Button{
+                        let data: Location = Location(latitude: 32.6514, longitude: -161.4333)
+                        mpcManager.send(try! JSONEncoder().encode(data))
+                    } label: {
+                        Text("Send Location")
+                            .foregroundStyle(.white)
+                            .padding()
+                            .background(Color.green)
+                            .cornerRadius(12)
+                    }
                 }
                 
                 Spacer()
-                    .frame(height: 20)
+                    .frame(height: 30)
+                Text("Connected Peers: \(mpcManager.connectedPeers.count)")
                 Text("Available Peers")
                 List{
                     ForEach(mpcManager.nearbyPeers, id: \.self) { peer in
@@ -53,7 +78,8 @@ struct DiscoverView: View {
                             Text(peer.displayName)
                             Spacer()
                             Button {
-                                print("invite pressed")
+                                print("invitation sent to \(peer.displayName)")
+                                mpcManager.nearbyServiceBrowser.invitePeer(peer, to: mpcManager.session, withContext: nil, timeout: 10)
                             } label: {
                                 Text("Invite")
                                     .foregroundStyle(.white)
@@ -64,13 +90,29 @@ struct DiscoverView: View {
                         }
                     }
                 }
+                .alert("Received Invititation from \(mpcManager.receivedInviteFrom?.displayName ?? "Unknown")", isPresented: $mpcManager.receivedInvite){
+                    Button("Decline"){
+                        if let invitationHandler = mpcManager.invitationHandler {
+                            invitationHandler(false, nil)
+                            print("Invitation declined")
+                        }
+                    }
+                    
+                    Button("Accept"){
+                        if let invitationHandler = mpcManager.invitationHandler {
+                            invitationHandler(true, mpcManager.session)
+                            print("Invitation accepted")
+                        }
+                    }
+                    .fontWeight(.bold)
+                }
             }
             .navigationTitle(Text("Discover"))
         }
-        .onDisappear {
-            mpcManager.stopAdvertising()
-            mpcManager.stopBrowsing()
-        }
+//        .onDisappear {
+//            mpcManager.stopAdvertising()
+//            mpcManager.stopBrowsing()
+//        }
     }
 }
 
