@@ -47,7 +47,7 @@ struct DiscoverView: View {
                 HStack{
                     Button{
                         let data = "SOS"
-                        mpcManager.send(Data(data.utf8))
+                        mpcManager.send(.text(data))
                     } label: {
                         Text("Send SOS")
                             .foregroundStyle(.white)
@@ -57,8 +57,8 @@ struct DiscoverView: View {
                     }
                     
                     Button{
-                        let data: Location = Location(latitude: 32.6514, longitude: -161.4333)
-                        mpcManager.send(try! JSONEncoder().encode(data))
+                        let data: Location = Location(lat: 32.6514, lon: -161.4333)
+                        mpcManager.send(.location(lat: data.lat, lon: data.lon))
                     } label: {
                         Text("Send Location")
                             .foregroundStyle(.white)
@@ -106,6 +106,7 @@ struct DiscoverView: View {
                     }
                     .fontWeight(.bold)
                 }
+                
             }
             .navigationTitle(Text("Discover"))
         }

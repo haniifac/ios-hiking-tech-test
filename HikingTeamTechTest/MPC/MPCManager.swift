@@ -25,6 +25,7 @@ class MPCManager: NSObject, ObservableObject {
     @Published var receivedInviteFrom: MCPeerID?
     @Published var isAdvertising: Bool = false
     @Published var isBrowsing: Bool = false
+    @Published var receivedSOS: Bool = false
     @Published var invitationHandler: ((Bool, MCSession?) -> Void)?
     
     override init() {
@@ -68,16 +69,18 @@ class MPCManager: NSObject, ObservableObject {
         print("Browser started")
     }
     
-    func send(_ data: Data) {
-        if !session.connectedPeers.isEmpty {
-            do {
-                try session.send(data, toPeers: session.connectedPeers, with: .reliable)
-                print("Sent message: \(data)")
-            } catch {
-                print("Failed to send message: \(error.localizedDescription)")
-            }
-        } else {
+    func send(_ data: MPCMessage) {
+        guard !session.connectedPeers.isEmpty else {
             print("No connected peers right now...")
+            return
+        }
+        
+        do {
+            let encodedData = try JSONEncoder().encode(data)
+            try session.send(encodedData, toPeers: session.connectedPeers, with: .reliable)
+            print("Sent message: \(data)")
+        } catch {
+            print("Failed to send message: \(error.localizedDescription)")
         }
     }
 }
@@ -139,10 +142,20 @@ extension MPCManager: MCSessionDelegate {
     
     // handle on when client receive data from peer(s)
     func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
-        
-        if let dataString = String(data: data, encoding: .utf8) {
-            DispatchQueue.main.async {
-                print("Received data: \(dataString)")
+        DispatchQueue.main.async {
+            do {
+                let rawData = try JSONDecoder().decode(MPCMessage.self, from: data)
+                
+                switch rawData {
+                case .text(let text):
+                    print("received text data")
+                    print("data: \(text)")
+                case .location(let lat, let lon):
+                    print("received location data")
+                    print("lat: \(lat), lon: \(lon)")
+                }
+            } catch {
+                print("Failed to decode received data from peer: \(error.localizedDescription)")
             }
         }
     }
