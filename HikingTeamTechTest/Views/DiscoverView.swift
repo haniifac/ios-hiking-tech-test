@@ -8,19 +8,13 @@
 import SwiftUI
 
 struct DiscoverView: View {
-    @StateObject private var mpcManager = MPCManager()
-//    @State var displayNameTF: String = ""
+//    @StateObject private var mpcManager = MPCManager()
+    @EnvironmentObject private var mpcManager: MPCManager
     
     var body: some View {
         NavigationStack{
             VStack{
-//                Text("Change Name")
-//                TextField("Display Name", text: $displayNameTF)
-//                    .padding(.horizontal, 20)
-//                Button {
-//                } label: {
-//                    Text("Change Name")
-//                }
+                Text("SOS Counter: \(mpcManager.sosCounter)")
                 
                 HStack{
                     Button() {
@@ -46,8 +40,7 @@ struct DiscoverView: View {
                 
                 HStack{
                     Button{
-                        let data = "SOS"
-                        mpcManager.send(.text(data))
+                        mpcManager.send(.sos(mpcManager.myPeerId.displayName))
                     } label: {
                         Text("Send SOS")
                             .foregroundStyle(.white)
@@ -119,4 +112,5 @@ struct DiscoverView: View {
 
 #Preview {
     DiscoverView()
+        .environmentObject(MPCManager(displayName: "Sample name"))
 }

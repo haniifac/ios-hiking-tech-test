@@ -12,6 +12,7 @@
 enum MPCMessage: Codable {
     case text(String)
     case location(lat: Double, lon: Double)
+    case sos(String)
     
     enum CodingKeys: String, CodingKey {
         case type, payload
@@ -20,6 +21,7 @@ enum MPCMessage: Codable {
     enum MessageType: String, Codable {
         case text
         case location
+        case sos
     }
     
     // Custom encoder from Encodable.
@@ -38,6 +40,10 @@ enum MPCMessage: Codable {
             try container.encode(MessageType.location, forKey: .type)
             try container.encode(Location(lat: lat, lon: lon), forKey: .payload)
             print("encoded to location")
+            
+        case .sos(let from):
+            try container.encode(MessageType.sos, forKey: .type)
+            try container.encode(from, forKey: .payload)
         }
     }
     
@@ -57,6 +63,9 @@ enum MPCMessage: Codable {
                 throw DecodingError.dataCorrupted(.init(codingPath: [CodingKeys.payload], debugDescription: "Invalid location payload"))
             }
             self = .location(lat: lat, lon: lon)
+        case .sos:
+            let payload = try container.decode(String.self, forKey: .payload)
+            self = .sos(payload)
         }
     }
 }

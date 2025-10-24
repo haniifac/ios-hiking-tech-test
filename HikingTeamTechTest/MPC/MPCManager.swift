@@ -15,10 +15,11 @@ extension String {
 class MPCManager: NSObject, ObservableObject {
     private let serviceType: String = String.serviceName
     let session: MCSession
-    let myPeerId: MCPeerID = MCPeerID(displayName: UIDevice.current.name)
+    let myPeerId: MCPeerID
     let nearbyServiceAdvertiser: MCNearbyServiceAdvertiser
     let nearbyServiceBrowser: MCNearbyServiceBrowser
     
+    @Published var sosCounter: Int = 0
     @Published var nearbyPeers: [MCPeerID] = []
     @Published var connectedPeers: [MCPeerID] = []
     @Published var receivedInvite: Bool = false
@@ -28,7 +29,8 @@ class MPCManager: NSObject, ObservableObject {
     @Published var receivedSOS: Bool = false
     @Published var invitationHandler: ((Bool, MCSession?) -> Void)?
     
-    override init() {
+    init(displayName: String? = nil) {
+        self.myPeerId = MCPeerID(displayName: displayName ?? UIDevice.current.name)
         self.session = MCSession(peer: myPeerId, securityIdentity: nil, encryptionPreference: .none)
         self.nearbyServiceAdvertiser = MCNearbyServiceAdvertiser(peer: myPeerId, discoveryInfo: nil, serviceType: serviceType)
         self.nearbyServiceBrowser = MCNearbyServiceBrowser(peer: myPeerId, serviceType: serviceType)
@@ -102,6 +104,10 @@ extension MPCManager: MCNearbyServiceBrowserDelegate {
 }
 
 extension MPCManager: MCNearbyServiceAdvertiserDelegate {
+    func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: any Error) {
+        print("ServiceAdvertiser didNotStartAdvertisingPeer: \(String(describing: error))")
+    }
+    
     func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         DispatchQueue.main.async {
             self.receivedInvite = true
@@ -129,11 +135,12 @@ extension MPCManager: MCSessionDelegate {
             switch state {
             case .notConnected:
                 self.connectedPeers.removeAll { $0 == peerID }
+                print("disconnected with \(peerID.displayName)")
             case .connected:
                 self.connectedPeers.append(peerID)
                 print("connected with \(peerID.displayName)")
             case .connecting:
-                break
+                print("Connecting with \(peerID.displayName)")
             default :
                 break
             }
@@ -148,11 +155,12 @@ extension MPCManager: MCSessionDelegate {
                 
                 switch rawData {
                 case .text(let text):
-                    print("received text data")
-                    print("data: \(text)")
+                    print("received text data: \(text)")
                 case .location(let lat, let lon):
-                    print("received location data")
-                    print("lat: \(lat), lon: \(lon)")
+                    print("received location data: lat: \(lat), lon: \(lon)")
+                case .sos(let from):
+                    print("received SOS from \(from)")
+                    self.sosCounter += 1
                 }
             } catch {
                 print("Failed to decode received data from peer: \(error.localizedDescription)")

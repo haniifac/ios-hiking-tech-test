@@ -9,10 +9,15 @@ import SwiftUI
 
 @main
 struct HikingTeamTechTestApp: App {
+    @AppStorage("hasCompleteOnboarding") var hasCompleteOnboarding: Bool = false
     
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            if !hasCompleteOnboarding {
+                OnboardingView()
+            } else {
+                ContentView()
+            }
         }
     }
 }

@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct HikeView: View {
+    @EnvironmentObject private var mpcManager: MPCManager
+    
     var body: some View {
         NavigationStack{
             VStack{
@@ -20,4 +22,5 @@ struct HikeView: View {
 
 #Preview {
     HikeView()
+        .environmentObject(MPCManager(displayName: "Sample name"))
 }
